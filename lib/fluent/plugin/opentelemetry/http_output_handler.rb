@@ -65,15 +65,15 @@ class Fluent::Plugin::Opentelemetry::HttpOutputHandler
   private
 
   def http_logs_endpoint
-    "#{@http_config.endpoint}/v1/logs"
+    "#{@http_config.endpoint}#{@http_config.logs_uri}"
   end
 
   def http_metrics_endpoint
-    "#{@http_config.endpoint}/v1/metrics"
+    "#{@http_config.endpoint}#{@http_config.metrics_uri}"
   end
 
   def http_traces_endpoint
-    "#{@http_config.endpoint}/v1/traces"
+    "#{@http_config.endpoint}#{@http_config.traces_uri}"
   end
 
   def get_post_data(record)

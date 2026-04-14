@@ -249,6 +249,80 @@ class Fluent::Plugin::OpentelemetryOutputHttpTest < Test::Unit::TestCase
     end
   end
 
+  sub_test_case "Custom URIs" do
+    def run_http_server
+      server = ::WEBrick::HTTPServer.new(server_config)
+      server.mount_proc("/api/2.0/otel/v1/logs") do |req, res|
+        @@server_request = ServerRequest.new(req.request_method.dup, req.path.dup, req.header.dup, req.body.dup)
+        @@server_requests << @@server_request
+        res.status = @@server_response_code
+      end
+      server.mount_proc("/api/2.0/otel/v1/metrics") do |req, res|
+        @@server_request = ServerRequest.new(req.request_method.dup, req.path.dup, req.header.dup, req.body.dup)
+        @@server_requests << @@server_request
+        res.status = @@server_response_code
+      end
+      server.mount_proc("/api/2.0/otel/v1/traces") do |req, res|
+        @@server_request = ServerRequest.new(req.request_method.dup, req.path.dup, req.header.dup, req.body.dup)
+        @@server_requests << @@server_request
+        res.status = @@server_response_code
+      end
+      server.start
+    ensure
+      begin
+        server.shutdown
+      rescue StandardError
+        nil
+      end
+    end
+
+    def config
+      <<~"CONFIG"
+        <http>
+          endpoint "http://127.0.0.1:#{@port}"
+          logs_uri /api/2.0/otel/v1/logs
+          metrics_uri /api/2.0/otel/v1/metrics
+          traces_uri /api/2.0/otel/v1/traces
+        </http>
+      CONFIG
+    end
+
+    def test_send_logs_custom_uri
+      event = { "type" => Fluent::Plugin::Opentelemetry::RECORD_TYPE_LOGS, "message" => TestData::JSON::LOGS }
+
+      d = create_driver
+      d.run(default_tag: "opentelemetry.test") do
+        d.feed(event)
+      end
+
+      assert_equal("/api/2.0/otel/v1/logs", server_request.path)
+      assert_equal("POST", server_request.request_method)
+      assert_equal(TestData::ProtocolBuffers::LOGS, server_request.body)
+    end
+
+    def test_send_metrics_custom_uri
+      event = { "type" => Fluent::Plugin::Opentelemetry::RECORD_TYPE_METRICS, "message" => TestData::JSON::METRICS }
+
+      d = create_driver
+      d.run(default_tag: "opentelemetry.test") do
+        d.feed(event)
+      end
+
+      assert_equal("/api/2.0/otel/v1/metrics", server_request.path)
+    end
+
+    def test_send_traces_custom_uri
+      event = { "type" => Fluent::Plugin::Opentelemetry::RECORD_TYPE_TRACES, "message" => TestData::JSON::TRACES }
+
+      d = create_driver
+      d.run(default_tag: "opentelemetry.test") do
+        d.feed(event)
+      end
+
+      assert_equal("/api/2.0/otel/v1/traces", server_request.path)
+    end
+  end
+
   sub_test_case "HTTPS" do
     def config
       <<~"CONFIG"
