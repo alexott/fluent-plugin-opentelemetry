@@ -96,4 +96,64 @@ class Fluent::Plugin::Opentelemetry::OAuth2ClientTest < Test::Unit::TestCase
       refute_include req[:body], "scope="
     end
   end
+
+  sub_test_case "token caching" do
+    def test_caches_token_across_calls
+      start_token_server
+      client = create_client
+      token1 = client.access_token
+      token2 = client.access_token
+
+      assert_equal token1, token2
+      assert_equal 1, @received_requests.size
+    end
+
+    def test_refreshes_token_when_expired
+      start_token_server
+      client = create_client
+
+      client.access_token
+      assert_equal 1, @received_requests.size
+
+      # Advance time past the expiry (3600s) minus margin (30s)
+      Timecop.travel(Time.now + 3571) do
+        client.access_token
+        assert_equal 2, @received_requests.size
+      end
+    end
+
+    def test_does_not_refresh_token_before_expiry
+      start_token_server
+      client = create_client
+
+      client.access_token
+      assert_equal 1, @received_requests.size
+
+      # Advance time, but not past expiry minus margin
+      Timecop.travel(Time.now + 3500) do
+        client.access_token
+        assert_equal 1, @received_requests.size
+      end
+    end
+  end
+
+  sub_test_case "error handling" do
+    def test_4xx_raises_unrecoverable_error
+      start_token_server(response_code: 401, response_body: { "error" => "invalid_client" })
+      client = create_client
+
+      assert_raise(Fluent::UnrecoverableError) do
+        client.access_token
+      end
+    end
+
+    def test_5xx_raises_retryable_error
+      start_token_server(response_code: 500, response_body: { "error" => "server_error" })
+      client = create_client
+
+      assert_raise(RuntimeError) do
+        client.access_token
+      end
+    end
+  end
 end
