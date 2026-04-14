@@ -174,10 +174,27 @@ This requires to send data via HTTP/HTTPS.
 | read_timeout                    | integer | The read timeout in seconds                                    | `60`                    |
 | write_timeout                   | integer | The write timeout in seconds                                   | `60`                    |
 | connect_timeout                 | integer | The connect timeout in seconds                                 | `60`                    |
+| logs_uri                        | string  | The URI path for logs endpoint                                 | `/v1/logs`              |
+| metrics_uri                     | string  | The URI path for metrics endpoint                              | `/v1/metrics`           |
+| traces_uri                      | string  | The URI path for traces endpoint                               | `/v1/traces`            |
+| headers                         | array   | Custom headers (format: `"Name Value"`)                        | `[]`                    |
 
 | parameter | type   | description                               | available values | default |
 |-----------|--------|-------------------------------------------|------------------|---------|
 | compress  | enum   | The option to compress HTTP request body  | `text` / `gzip`  | `text`  |
+
+##### `<oauth2>` section (optional)
+
+Enables OAuth2 client credentials authentication. When this section is present, a Bearer token is automatically fetched and included in every HTTP request.
+
+| parameter     | type   | description             | default  |
+|---------------|--------|-------------------------|----------|
+| client_id     | string | OAuth2 client ID        | required |
+| client_secret | string | OAuth2 client secret    | required |
+| token_url     | string | Token endpoint URL      | required |
+| scope         | string | OAuth2 scope            | `nil`    |
+
+The token is cached and automatically refreshed before expiry.
 
 #### `<grpc>` section
 
@@ -229,6 +246,8 @@ Refer [Config: Buffer Section](https://docs.fluentd.org/configuration/buffer-sec
 
 #### Example
 
+Basic usage:
+
 ```
 <match opentelemetry.**>
   @type opentelemetry
@@ -236,6 +255,31 @@ Refer [Config: Buffer Section](https://docs.fluentd.org/configuration/buffer-sec
   <http>
     endpoint "https://127.0.0.1:4318"
   </http>
+</match>
+```
+
+With custom URIs, headers, and OAuth2 authentication:
+
+```
+<match opentelemetry.**>
+  @type opentelemetry
+
+  <http>
+    endpoint "https://my-host.example.com"
+    logs_uri /api/2.0/otel/v1/logs
+    metrics_uri /api/2.0/otel/v1/metrics
+    traces_uri /api/2.0/otel/v1/traces
+    headers ["X-Databricks-UC-Table-Name main.tmp.fluentbit_otel_logs"]
+    <oauth2>
+      client_id my-client-id
+      client_secret my-secret
+      token_url https://my-host.example.com/oidc/v1/token
+      scope all-apis
+    </oauth2>
+  </http>
+
+  <transport tls>
+  </transport>
 </match>
 ```
 
