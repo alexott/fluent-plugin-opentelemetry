@@ -38,7 +38,7 @@ class Fluent::Plugin::Opentelemetry::HttpOutputHandler
     }
     @custom_headers = parse_headers(@http_config.headers)
     @oauth2_client = nil
-    if @http_config.respond_to?(:oauth2_config) && @http_config.oauth2_config
+    if @http_config.oauth2_config
       @oauth2_client = Fluent::Plugin::Opentelemetry::OAuth2Client.new(@http_config.oauth2_config, @logger)
     end
   end

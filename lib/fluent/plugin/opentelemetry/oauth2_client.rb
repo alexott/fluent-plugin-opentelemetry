@@ -6,6 +6,7 @@ require "uri"
 require "fluent/plugin/opentelemetry/constant"
 
 class Fluent::Plugin::Opentelemetry::OAuth2Client
+  # Test convenience: in production, Fluentd's config_section provides the same duck-typed interface.
   Config = Struct.new(:client_id, :client_secret, :token_url, :scope, keyword_init: true)
 
   REFRESH_MARGIN_SECONDS = 30
