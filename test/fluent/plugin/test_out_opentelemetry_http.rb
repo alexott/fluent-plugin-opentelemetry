@@ -377,6 +377,78 @@ class Fluent::Plugin::OpentelemetryOutputHttpTest < Test::Unit::TestCase
     end
   end
 
+  sub_test_case "OAuth2" do
+    def setup
+      super
+      @token_port = unused_tcp_port
+      @token_response = { "access_token" => "bearer-test-token", "token_type" => "Bearer", "expires_in" => 3600 }
+
+      @token_server_thread = Thread.new do
+        server = ::WEBrick::HTTPServer.new(
+          BindAddress: "127.0.0.1",
+          Port: @token_port,
+          Logger: DEFAULT_LOGGER,
+          AccessLog: []
+        )
+        server.mount_proc("/token") do |_req, res|
+          res.status = 200
+          res["Content-Type"] = "application/json"
+          res.body = @token_response.to_json
+        end
+        server.start
+      ensure
+        server&.shutdown
+      end
+      sleep 0.1
+    end
+
+    def teardown
+      @token_server_thread&.kill
+      super
+    end
+
+    def config
+      <<~"CONFIG"
+        <http>
+          endpoint "http://127.0.0.1:#{@port}"
+          <oauth2>
+            client_id test-client-id
+            client_secret test-client-secret
+            token_url http://127.0.0.1:#{@token_port}/token
+            scope all-apis
+          </oauth2>
+        </http>
+      CONFIG
+    end
+
+    def test_sends_bearer_token
+      event = { "type" => Fluent::Plugin::Opentelemetry::RECORD_TYPE_LOGS, "message" => TestData::JSON::LOGS }
+
+      d = create_driver
+      d.run(default_tag: "opentelemetry.test") do
+        d.feed(event)
+      end
+
+      assert_equal(["Bearer bearer-test-token"], server_request.header["authorization"])
+      assert_equal("/v1/logs", server_request.path)
+    end
+
+    def test_sends_without_bearer_token_when_no_oauth2
+      event = { "type" => Fluent::Plugin::Opentelemetry::RECORD_TYPE_LOGS, "message" => TestData::JSON::LOGS }
+
+      d = create_driver(%[
+        <http>
+          endpoint "http://127.0.0.1:#{@port}"
+        </http>
+      ])
+      d.run(default_tag: "opentelemetry.test") do
+        d.feed(event)
+      end
+
+      assert_nil(server_request.header["authorization"])
+    end
+  end
+
   sub_test_case "HTTPS" do
     def config
       <<~"CONFIG"

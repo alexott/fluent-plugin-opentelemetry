@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "fluent/plugin/opentelemetry/constant"
+require "fluent/plugin/opentelemetry/oauth2_client"
 require "fluent/plugin/opentelemetry/request"
 
 require "excon"
@@ -36,6 +37,10 @@ class Fluent::Plugin::Opentelemetry::HttpOutputHandler
       Fluent::Plugin::Opentelemetry::RECORD_TYPE_TRACES => Excon.new(http_traces_endpoint, proxy: @http_config.proxy, persistent: true, **tls_settings, **timeout_settings)
     }
     @custom_headers = parse_headers(@http_config.headers)
+    @oauth2_client = nil
+    if @http_config.respond_to?(:oauth2_config) && @http_config.oauth2_config
+      @oauth2_client = Fluent::Plugin::Opentelemetry::OAuth2Client.new(@http_config.oauth2_config, @logger)
+    end
   end
 
   def export(record)
@@ -119,6 +124,10 @@ class Fluent::Plugin::Opentelemetry::HttpOutputHandler
       gz = Zlib::GzipWriter.new(StringIO.new)
       gz << body
       body = gz.close.string
+    end
+
+    if @oauth2_client
+      headers["Authorization"] = "Bearer #{@oauth2_client.access_token}"
     end
 
     [uri, headers, body]

@@ -78,4 +78,31 @@ class Fluent::Plugin::OpentelemetryOutputTest < Test::Unit::TestCase
     assert_equal "/v1/metrics", d.instance.http_config.metrics_uri
     assert_equal "/v1/traces", d.instance.http_config.traces_uri
   end
+
+  def test_configure_oauth2
+    d = create_driver(%[
+      <http>
+        endpoint "http://127.0.0.1:#{@port}"
+        <oauth2>
+          client_id my-client-id
+          client_secret my-secret
+          token_url https://example.com/token
+          scope all-apis
+        </oauth2>
+      </http>
+    ])
+    assert_equal "my-client-id", d.instance.http_config.oauth2_config.client_id
+    assert_equal "my-secret", d.instance.http_config.oauth2_config.client_secret
+    assert_equal "https://example.com/token", d.instance.http_config.oauth2_config.token_url
+    assert_equal "all-apis", d.instance.http_config.oauth2_config.scope
+  end
+
+  def test_configure_without_oauth2
+    d = create_driver(%[
+      <http>
+        endpoint "http://127.0.0.1:#{@port}"
+      </http>
+    ])
+    assert_nil d.instance.http_config.oauth2_config
+  end
 end

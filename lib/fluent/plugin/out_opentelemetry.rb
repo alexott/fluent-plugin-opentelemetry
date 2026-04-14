@@ -57,6 +57,17 @@ module Fluent::Plugin
 
       desc "Custom headers (format: 'Name Value')"
       config_param :headers, :array, default: [], value_type: :string
+
+      config_section :oauth2, required: false, multi: false, init: false, param_name: :oauth2_config do
+        desc "OAuth2 client ID"
+        config_param :client_id, :string
+        desc "OAuth2 client secret"
+        config_param :client_secret, :string, secret: true
+        desc "Token endpoint URL"
+        config_param :token_url, :string
+        desc "OAuth2 scope"
+        config_param :scope, :string, default: nil
+      end
     end
 
     config_section :grpc, required: false, multi: false, init: false, param_name: :grpc_config do
