@@ -561,6 +561,83 @@ class Fluent::Plugin::OpentelemetryOutputHttpTest < Test::Unit::TestCase
     end
   end
 
+  sub_test_case "Combined: Custom URIs + Headers + OAuth2" do
+    def setup
+      super
+      @token_port = unused_tcp_port
+      @token_response = { "access_token" => "combined-test-token", "token_type" => "Bearer", "expires_in" => 3600 }
+
+      @token_server_thread = Thread.new do
+        server = ::WEBrick::HTTPServer.new(
+          BindAddress: "127.0.0.1",
+          Port: @token_port,
+          Logger: DEFAULT_LOGGER,
+          AccessLog: []
+        )
+        server.mount_proc("/token") do |_req, res|
+          res.status = 200
+          res["Content-Type"] = "application/json"
+          res.body = @token_response.to_json
+        end
+        server.start
+      ensure
+        server&.shutdown
+      end
+      sleep 0.1
+    end
+
+    def teardown
+      @token_server_thread&.kill
+      super
+    end
+
+    def run_http_server
+      server = ::WEBrick::HTTPServer.new(server_config)
+      server.mount_proc("/api/2.0/otel/v1/logs") do |req, res|
+        @@server_request = ServerRequest.new(req.request_method.dup, req.path.dup, req.header.dup, req.body.dup)
+        @@server_requests << @@server_request
+        res.status = @@server_response_code
+      end
+      server.start
+    ensure
+      begin
+        server.shutdown
+      rescue StandardError
+        nil
+      end
+    end
+
+    def config
+      <<~"CONFIG"
+        <http>
+          endpoint "http://127.0.0.1:#{@port}"
+          logs_uri /api/2.0/otel/v1/logs
+          headers ["X-Databricks-UC-Table-Name main.tmp.fluentbit_otel_logs"]
+          <oauth2>
+            client_id test-client-id
+            client_secret test-client-secret
+            token_url http://127.0.0.1:#{@token_port}/token
+            scope all-apis
+          </oauth2>
+        </http>
+      CONFIG
+    end
+
+    def test_all_features_combined
+      event = { "type" => Fluent::Plugin::Opentelemetry::RECORD_TYPE_LOGS, "message" => TestData::JSON::LOGS }
+
+      d = create_driver
+      d.run(default_tag: "opentelemetry.test") do
+        d.feed(event)
+      end
+
+      assert_equal("/api/2.0/otel/v1/logs", server_request.path)
+      assert_equal(["main.tmp.fluentbit_otel_logs"], server_request.header["x-databricks-uc-table-name"])
+      assert_equal(["Bearer combined-test-token"], server_request.header["authorization"])
+      assert_equal(["application/x-protobuf"], server_request.header["content-type"])
+    end
+  end
+
   def decompress(data)
     Zlib::GzipReader.new(StringIO.new(data)).read
   end
