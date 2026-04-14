@@ -323,6 +323,60 @@ class Fluent::Plugin::OpentelemetryOutputHttpTest < Test::Unit::TestCase
     end
   end
 
+  sub_test_case "Custom Headers" do
+    def config
+      <<~"CONFIG"
+        <http>
+          endpoint "http://127.0.0.1:#{@port}"
+          headers ["X-Custom-Header my-value", "X-Multi-Header value1", "X-Multi-Header value2"]
+        </http>
+      CONFIG
+    end
+
+    def test_custom_headers_sent
+      event = { "type" => Fluent::Plugin::Opentelemetry::RECORD_TYPE_LOGS, "message" => TestData::JSON::LOGS }
+
+      d = create_driver
+      d.run(default_tag: "opentelemetry.test") do
+        d.feed(event)
+      end
+
+      assert_equal(["my-value"], server_request.header["x-custom-header"])
+      assert_equal(["value1", "value2"], server_request.header["x-multi-header"])
+    end
+
+    def test_custom_headers_do_not_override_content_type
+      event = { "type" => Fluent::Plugin::Opentelemetry::RECORD_TYPE_LOGS, "message" => TestData::JSON::LOGS }
+
+      d = create_driver(%[
+        <http>
+          endpoint "http://127.0.0.1:#{@port}"
+          headers ["Content-Type text/plain"]
+        </http>
+      ])
+      d.run(default_tag: "opentelemetry.test") do
+        d.feed(event)
+      end
+
+      assert_equal(["application/x-protobuf"], server_request.header["content-type"])
+    end
+
+    def test_no_custom_headers_by_default
+      event = { "type" => Fluent::Plugin::Opentelemetry::RECORD_TYPE_LOGS, "message" => TestData::JSON::LOGS }
+
+      d = create_driver(%[
+        <http>
+          endpoint "http://127.0.0.1:#{@port}"
+        </http>
+      ])
+      d.run(default_tag: "opentelemetry.test") do
+        d.feed(event)
+      end
+
+      assert_nil(server_request.header["x-custom-header"])
+    end
+  end
+
   sub_test_case "HTTPS" do
     def config
       <<~"CONFIG"

@@ -54,6 +54,9 @@ module Fluent::Plugin
       config_param :metrics_uri, :string, default: "/v1/metrics"
       desc "The URI path for traces endpoint"
       config_param :traces_uri, :string, default: "/v1/traces"
+
+      desc "Custom headers (format: 'Name Value')"
+      config_param :headers, :array, default: [], value_type: :string
     end
 
     config_section :grpc, required: false, multi: false, init: false, param_name: :grpc_config do

@@ -35,6 +35,7 @@ class Fluent::Plugin::Opentelemetry::HttpOutputHandler
       Fluent::Plugin::Opentelemetry::RECORD_TYPE_METRICS => Excon.new(http_metrics_endpoint, proxy: @http_config.proxy, persistent: true, **tls_settings, **timeout_settings),
       Fluent::Plugin::Opentelemetry::RECORD_TYPE_TRACES => Excon.new(http_traces_endpoint, proxy: @http_config.proxy, persistent: true, **tls_settings, **timeout_settings)
     }
+    @custom_headers = parse_headers(@http_config.headers)
   end
 
   def export(record)
@@ -76,6 +77,21 @@ class Fluent::Plugin::Opentelemetry::HttpOutputHandler
     "#{@http_config.endpoint}#{@http_config.traces_uri}"
   end
 
+  def parse_headers(header_strings)
+    result = {}
+    header_strings.each do |header_string|
+      name, value = header_string.split(" ", 2)
+      next if name.nil? || value.nil?
+
+      if result.key?(name)
+        result[name] = Array(result[name]) << value
+      else
+        result[name] = value
+      end
+    end
+    result
+  end
+
   def get_post_data(record)
     msg = record["message"]
 
@@ -96,7 +112,8 @@ class Fluent::Plugin::Opentelemetry::HttpOutputHandler
       raise ::Fluent::UnrecoverableError, e.message
     end
 
-    headers = { Fluent::Plugin::Opentelemetry::CONTENT_TYPE => Fluent::Plugin::Opentelemetry::CONTENT_TYPE_PROTOBUF }
+    headers = {}.merge(@custom_headers)
+    headers[Fluent::Plugin::Opentelemetry::CONTENT_TYPE] = Fluent::Plugin::Opentelemetry::CONTENT_TYPE_PROTOBUF
     if @http_config.compress == :gzip
       headers[Fluent::Plugin::Opentelemetry::CONTENT_ENCODING] = Fluent::Plugin::Opentelemetry::CONTENT_ENCODING_GZIP
       gz = Zlib::GzipWriter.new(StringIO.new)
