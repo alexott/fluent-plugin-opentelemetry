@@ -53,4 +53,29 @@ class Fluent::Plugin::OpentelemetryOutputTest < Test::Unit::TestCase
       create_driver(%[])
     end
   end
+
+  def test_configure_custom_uris
+    d = create_driver(%[
+      <http>
+        endpoint "http://127.0.0.1:#{@port}"
+        logs_uri /api/2.0/otel/v1/logs
+        metrics_uri /api/2.0/otel/v1/metrics
+        traces_uri /api/2.0/otel/v1/traces
+      </http>
+    ])
+    assert_equal "/api/2.0/otel/v1/logs", d.instance.http_config.logs_uri
+    assert_equal "/api/2.0/otel/v1/metrics", d.instance.http_config.metrics_uri
+    assert_equal "/api/2.0/otel/v1/traces", d.instance.http_config.traces_uri
+  end
+
+  def test_configure_default_uris
+    d = create_driver(%[
+      <http>
+        endpoint "http://127.0.0.1:#{@port}"
+      </http>
+    ])
+    assert_equal "/v1/logs", d.instance.http_config.logs_uri
+    assert_equal "/v1/metrics", d.instance.http_config.metrics_uri
+    assert_equal "/v1/traces", d.instance.http_config.traces_uri
+  end
 end

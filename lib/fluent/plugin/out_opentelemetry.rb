@@ -47,6 +47,13 @@ module Fluent::Plugin
       config_param :write_timeout, :integer, default: 60
       desc "The connect timeout in seconds"
       config_param :connect_timeout, :integer, default: 60
+
+      desc "The URI path for logs endpoint"
+      config_param :logs_uri, :string, default: "/v1/logs"
+      desc "The URI path for metrics endpoint"
+      config_param :metrics_uri, :string, default: "/v1/metrics"
+      desc "The URI path for traces endpoint"
+      config_param :traces_uri, :string, default: "/v1/traces"
     end
 
     config_section :grpc, required: false, multi: false, init: false, param_name: :grpc_config do
