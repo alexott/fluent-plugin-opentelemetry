@@ -373,7 +373,7 @@ class Fluent::Plugin::OpentelemetryOutputHttpTest < Test::Unit::TestCase
         d.feed(event)
       end
 
-      assert_nil(server_request.header["x-custom-header"])
+      assert_equal([], server_request.header["x-custom-header"])
     end
   end
 
@@ -445,7 +445,7 @@ class Fluent::Plugin::OpentelemetryOutputHttpTest < Test::Unit::TestCase
         d.feed(event)
       end
 
-      assert_nil(server_request.header["authorization"])
+      assert_equal([], server_request.header["authorization"])
     end
   end
 

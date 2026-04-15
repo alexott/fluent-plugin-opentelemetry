@@ -93,7 +93,7 @@ class Fluent::Plugin::Opentelemetry::OAuth2ClientTest < Test::Unit::TestCase
       client.access_token
 
       req = @received_requests.first
-      refute_include req[:body], "scope="
+      assert_not_include req[:body], "scope="
     end
   end
 
